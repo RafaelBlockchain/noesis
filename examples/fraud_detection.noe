@@ -1,1 +1,29 @@
+intent FraudDetection:
+    goal "Detect suspicious transactions"
 
+context:
+    domain finance
+    jurisdiction "CO"
+
+evidence transactions from bank.stream
+evidence identity from kyc.service
+
+agent RiskAgent:
+    role "Analyze transactions"
+    objective "Estimate fraud probability"
+    authority advisory
+
+decision fraud_verdict:
+    choose allow | review | block
+    based_on RiskAgent
+
+policy fraud_guard:
+    deny if identity.unverified == true
+
+action on block:
+    freeze account
+    notify compliance
+
+audit:
+    record evidence
+    record decision
