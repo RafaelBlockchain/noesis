@@ -1,1 +1,22 @@
 
+---
+
+# .gitignore
+
+```gitignore
+# OS
+.DS_Store
+
+# Build
+dist/
+build/
+
+# Logs
+*.log
+
+# Temp
+*.tmp
+
+# IDE
+.vscode/
+.idea/
