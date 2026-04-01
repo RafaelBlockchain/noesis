@@ -1,1 +1,12 @@
+intent CreditApproval:
+    goal "Assess loan eligibility"
 
+context:
+    domain finance
+    jurisdiction "CO"
+
+evidence applicant from crm.profile
+evidence bureau from credit.bureau
+
+decision loan_verdict:
+    choose approve | review | reject
