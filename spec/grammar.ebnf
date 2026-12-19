@@ -1,1 +1,995 @@
 
+(*
+  NOESIS — FORMAL LANGUAGE GRAMMAR
+  Document ID: NOESIS-GRAMMAR
+  Version: 0.1.0
+  Status: Foundational Grammar — Initial Baseline
+
+  This grammar defines the initial syntactic structure of NOESIS.
+  It is intended to guide the implementation of the NXC lexer and parser.
+
+  Notation:
+    =   definition
+    |   alternative
+    ,   concatenation
+    [ ] optional
+    { } zero or more repetitions
+    ( ) grouping
+    (* *) comments
+
+  Lexical analysis must recognize keywords before identifiers.
+  Keywords are case-sensitive.
+*)
+
+(* ============================================================ *)
+(* 1. SOURCE FILE                                                *)
+(* ============================================================ *)
+
+source_file =
+    [ module_declaration ],
+    { import_declaration },
+    { top_level_declaration },
+    EOF ;
+
+top_level_declaration =
+      visibility_declaration
+    | type_declaration
+    | context_declaration
+    | evidence_declaration
+    | agent_declaration
+    | swarm_declaration
+    | reasoning_declaration
+    | policy_declaration
+    | workflow_declaration
+    | decision_declaration
+    | action_declaration
+    | audit_declaration
+    | function_declaration
+    | constant_declaration ;
+
+(* ============================================================ *)
+(* 2. MODULES AND IMPORTS                                        *)
+(* ============================================================ *)
+
+module_declaration =
+    "module", qualified_identifier ;
+
+import_declaration =
+    "import", qualified_identifier,
+    [ "as", identifier ] ;
+
+visibility_declaration =
+    visibility_modifier, top_level_declaration ;
+
+visibility_modifier =
+      "public"
+    | "private"
+    | "internal" ;
+
+qualified_identifier =
+    identifier, { ".", identifier } ;
+
+(* ============================================================ *)
+(* 3. TYPE DECLARATIONS                                          *)
+(* ============================================================ *)
+
+type_declaration =
+    "type", identifier,
+    [ generic_parameters ],
+    "{",
+    { type_member },
+    "}" ;
+
+type_member =
+      field_declaration
+    | method_signature ;
+
+field_declaration =
+    identifier, ":", type_expression,
+    [ "=", expression ] ;
+
+method_signature =
+    identifier,
+    [ generic_parameters ],
+    "(",
+    [ parameter_list ],
+    ")",
+    [ "->", type_expression ] ;
+
+generic_parameters =
+    "<", identifier, { ",", identifier }, ">" ;
+
+type_expression =
+      primitive_type
+    | named_type
+    | generic_type
+    | tuple_type
+    | function_type
+    | collection_type
+    | optional_type
+    | result_type ;
+
+primitive_type =
+      "Bool"
+    | "Int8"
+    | "Int16"
+    | "Int32"
+    | "Int64"
+    | "UInt8"
+    | "UInt16"
+    | "UInt32"
+    | "UInt64"
+    | "Float32"
+    | "Float64"
+    | "String"
+    | "Bytes"
+    | "Unit" ;
+
+named_type =
+    qualified_identifier ;
+
+generic_type =
+    identifier, "<", type_argument_list, ">" ;
+
+type_argument_list =
+    type_expression, { ",", type_expression } ;
+
+tuple_type =
+    "(", type_expression, ",", type_expression,
+    { ",", type_expression }, ")" ;
+
+function_type =
+    "(", [ type_argument_list ], ")",
+    "->", type_expression ;
+
+collection_type =
+      "List", "<", type_expression, ">"
+    | "Set", "<", type_expression, ">"
+    | "Map", "<", type_expression, ",", type_expression, ">" ;
+
+optional_type =
+    "Option", "<", type_expression, ">" ;
+
+result_type =
+    "Result", "<", type_expression, ",", type_expression, ">" ;
+
+(* ============================================================ *)
+(* 4. CONTEXT DECLARATIONS                                       *)
+(* ============================================================ *)
+
+context_declaration =
+    "context", identifier,
+    "{",
+    { context_member },
+    "}" ;
+
+context_member =
+      field_declaration
+    | context_constraint ;
+
+context_constraint =
+    "require", expression ;
+
+(* ============================================================ *)
+(* 5. EVIDENCE DECLARATIONS                                      *)
+(* ============================================================ *)
+
+evidence_declaration =
+    "evidence", identifier,
+    "{",
+    { evidence_member },
+    "}" ;
+
+evidence_member =
+      field_declaration
+    | evidence_metadata ;
+
+evidence_metadata =
+      "source", ":", expression
+    | "provenance", ":", expression
+    | "observed_at", ":", expression
+    | "integrity", ":", expression
+    | "confidence", ":", expression
+    | "classification", ":", expression
+    | "validation", ":", expression ;
+
+(* ============================================================ *)
+(* 6. AGENT DECLARATIONS                                         *)
+(* ============================================================ *)
+
+agent_declaration =
+    "agent", identifier,
+    [ generic_parameters ],
+    "{",
+    { agent_section },
+    "}" ;
+
+agent_section =
+      agent_input_section
+    | agent_output_section
+    | agent_state_section
+    | agent_memory_section
+    | agent_policy_section
+    | agent_reasoning_section
+    | agent_capability_section
+    | agent_body_section ;
+
+agent_input_section =
+    "input", ":", section_body ;
+
+agent_output_section =
+    "output", ":", section_body ;
+
+agent_state_section =
+    "state", ":", section_body ;
+
+agent_memory_section =
+    "memory", ":", memory_scope,
+    [ memory_configuration ] ;
+
+agent_policy_section =
+    "policy", ":", qualified_identifier,
+    { ",", qualified_identifier } ;
+
+agent_reasoning_section =
+    "reasoning", ":", qualified_identifier,
+    { ",", qualified_identifier } ;
+
+agent_capability_section =
+    "capabilities", ":", "[",
+    [ capability_reference_list ],
+    "]" ;
+
+agent_body_section =
+    "do", block ;
+
+section_body =
+    field_declaration,
+    { field_declaration } ;
+
+memory_configuration =
+    "{", { field_declaration }, "}" ;
+
+memory_scope =
+      "local"
+    | "agent"
+    | "session"
+    | "workflow"
+    | "persistent" ;
+
+capability_reference_list =
+    capability_reference,
+    { ",", capability_reference } ;
+
+capability_reference =
+    qualified_identifier ;
+
+(* ============================================================ *)
+(* 7. SWARM DECLARATIONS                                         *)
+(* ============================================================ *)
+
+swarm_declaration =
+    "swarm", identifier,
+    "{",
+    { swarm_section },
+    "}" ;
+
+swarm_section =
+      swarm_agents_section
+    | swarm_coordination_section
+    | swarm_policy_section
+    | swarm_input_section
+    | swarm_output_section
+    | swarm_body_section ;
+
+swarm_agents_section =
+    "agents", ":", "{",
+    agent_binding,
+    { agent_binding },
+    "}" ;
+
+agent_binding =
+    identifier, ":", qualified_identifier ;
+
+swarm_coordination_section =
+    "coordination", ":", coordination_mode ;
+
+coordination_mode =
+      "sequence"
+    | "parallel" ;
+
+swarm_policy_section =
+    "policy", ":", qualified_identifier,
+    { ",", qualified_identifier } ;
+
+swarm_input_section =
+    "input", ":", section_body ;
+
+swarm_output_section =
+    "output", ":", section_body ;
+
+swarm_body_section =
+    "do", block ;
+
+(* ============================================================ *)
+(* 8. REASONING DECLARATIONS                                     *)
+(* ============================================================ *)
+
+reasoning_declaration =
+    "reasoning", identifier,
+    [ generic_parameters ],
+    "{",
+    { reasoning_section },
+    "}" ;
+
+reasoning_section =
+      reasoning_input_section
+    | reasoning_output_section
+    | reasoning_context_section
+    | reasoning_evidence_section
+    | reasoning_policy_section
+    | reasoning_capability_section
+    | reasoning_body_section ;
+
+reasoning_input_section =
+    "input", ":", section_body ;
+
+reasoning_output_section =
+    "output", ":", section_body ;
+
+reasoning_context_section =
+    "context", ":", qualified_identifier,
+    { ",", qualified_identifier } ;
+
+reasoning_evidence_section =
+    "evidence", ":", qualified_identifier,
+    { ",", qualified_identifier } ;
+
+reasoning_policy_section =
+    "using", ":", qualified_identifier,
+    { ",", qualified_identifier } ;
+
+reasoning_capability_section =
+    "capabilities", ":", "[",
+    [ capability_reference_list ],
+    "]" ;
+
+reasoning_body_section =
+    "do", block ;
+
+(* ============================================================ *)
+(* 9. POLICY DECLARATIONS                                        *)
+(* ============================================================ *)
+
+policy_declaration =
+    "policy", identifier,
+    "{",
+    { policy_statement },
+    "}" ;
+
+policy_statement =
+      policy_require_statement
+    | policy_allow_statement
+    | policy_deny_statement
+    | policy_restrict_statement
+    | policy_rule_statement ;
+
+policy_require_statement =
+    "require", expression ;
+
+policy_allow_statement =
+    "allow", qualified_identifier ;
+
+policy_deny_statement =
+    "deny", qualified_identifier ;
+
+policy_restrict_statement =
+    "restrict", qualified_identifier ;
+
+policy_rule_statement =
+    "when", expression,
+    ":", policy_effect ;
+
+policy_effect =
+      "allow", qualified_identifier
+    | "deny", qualified_identifier
+    | "restrict", qualified_identifier ;
+
+(* ============================================================ *)
+(* 10. WORKFLOW DECLARATIONS                                     *)
+(* ============================================================ *)
+
+workflow_declaration =
+    "workflow", identifier,
+    "{",
+    { workflow_section },
+    "}" ;
+
+workflow_section =
+      workflow_input_section
+    | workflow_output_section
+    | workflow_steps_section
+    | workflow_policy_section
+    | workflow_execution_section
+    | workflow_body_section ;
+
+workflow_input_section =
+    "input", ":", section_body ;
+
+workflow_output_section =
+    "output", ":", section_body ;
+
+workflow_steps_section =
+    "steps", ":", "{",
+    workflow_step,
+    { workflow_step },
+    "}" ;
+
+workflow_step =
+    identifier,
+    [ ":", qualified_identifier ],
+    [ "when", expression ],
+    [ "using", qualified_identifier ] ;
+
+workflow_policy_section =
+    "policy", ":", qualified_identifier,
+    { ",", qualified_identifier } ;
+
+workflow_execution_section =
+    "execution", ":", coordination_mode ;
+
+workflow_body_section =
+    "do", block ;
+
+(* ============================================================ *)
+(* 11. DECISION DECLARATIONS                                     *)
+(* ============================================================ *)
+
+decision_declaration =
+    "decision", identifier,
+    "{",
+    { decision_member },
+    "}" ;
+
+decision_member =
+      decision_values_section
+    | decision_input_section
+    | decision_evidence_section
+    | decision_policy_section
+    | decision_output_section ;
+
+decision_values_section =
+    "values", ":", "{",
+    identifier,
+    { identifier },
+    "}" ;
+
+decision_input_section =
+    "input", ":", section_body ;
+
+decision_evidence_section =
+    "evidence", ":", qualified_identifier,
+    { ",", qualified_identifier } ;
+
+decision_policy_section =
+    "using", ":", qualified_identifier,
+    { ",", qualified_identifier } ;
+
+decision_output_section =
+    "output", ":", type_expression ;
+
+(* ============================================================ *)
+(* 12. ACTION DECLARATIONS                                       *)
+(* ============================================================ *)
+
+action_declaration =
+    "action", identifier,
+    "{",
+    { action_member },
+    "}" ;
+
+action_member =
+      action_input_section
+    | action_output_section
+    | action_capability_section
+    | action_body_section ;
+
+action_input_section =
+    "input", ":", section_body ;
+
+action_output_section =
+    "output", ":", section_body ;
+
+action_capability_section =
+    "requires", ":", capability_reference_list ;
+
+action_body_section =
+    "do", block ;
+
+(* ============================================================ *)
+(* 13. AUDIT DECLARATIONS                                        *)
+(* ============================================================ *)
+
+audit_declaration =
+    "audit", identifier,
+    "{",
+    { audit_member },
+    "}" ;
+
+audit_member =
+      audit_events_section
+    | audit_retention_section
+    | audit_integrity_section
+    | audit_access_section ;
+
+audit_events_section =
+    "events", ":", "[",
+    [ identifier, { ",", identifier } ],
+    "]" ;
+
+audit_retention_section =
+    "retention", ":", expression ;
+
+audit_integrity_section =
+    "integrity", ":", expression ;
+
+audit_access_section =
+    "access", ":", expression ;
+
+(* ============================================================ *)
+(* 14. FUNCTION DECLARATIONS                                     *)
+(* ============================================================ *)
+
+function_declaration =
+    [ "async" ],
+    "function", identifier,
+    [ generic_parameters ],
+    "(",
+    [ parameter_list ],
+    ")",
+    [ "->", type_expression ],
+    block ;
+
+parameter_list =
+    parameter,
+    { ",", parameter } ;
+
+parameter =
+    identifier, ":", type_expression,
+    [ "=", expression ] ;
+
+constant_declaration =
+    "const", identifier,
+    ":", type_expression,
+    "=", expression ;
+
+(* ============================================================ *)
+(* 15. STATEMENTS AND BLOCKS                                     *)
+(* ============================================================ *)
+
+block =
+    "{", { statement }, "}" ;
+
+statement =
+      variable_declaration
+    | assignment_statement
+    | expression_statement
+    | return_statement
+    | conditional_statement
+    | match_statement
+    | for_statement
+    | while_statement
+    | try_statement
+    | raise_statement
+    | parallel_statement
+    | sequence_statement
+    | await_statement
+    | block ;
+
+variable_declaration =
+      "let", identifier,
+      [ ":", type_expression ],
+      "=", expression
+    | "var", identifier,
+      [ ":", type_expression ],
+      "=", expression ;
+
+assignment_statement =
+    assignable, assignment_operator, expression ;
+
+assignable =
+    identifier,
+    { member_access | index_access } ;
+
+assignment_operator =
+      "="
+    | "+="
+    | "-="
+    | "*="
+    | "/=" ;
+
+expression_statement =
+    expression ;
+
+return_statement =
+    "return", [ expression ] ;
+
+conditional_statement =
+    "if", expression, block,
+    { "else", "if", expression, block },
+    [ "else", block ] ;
+
+match_statement =
+    "match", expression,
+    "{",
+    { match_arm },
+    "}" ;
+
+match_arm =
+    pattern, "=>", block ;
+
+pattern =
+      literal
+    | identifier
+    | "_"
+    | qualified_identifier
+    | tuple_pattern ;
+
+tuple_pattern =
+    "(", pattern, { ",", pattern }, ")" ;
+
+for_statement =
+    "for", identifier, "in", expression,
+    block ;
+
+while_statement =
+    "while", expression,
+    block ;
+
+try_statement =
+    "try", block,
+    "catch", identifier,
+    block ;
+
+raise_statement =
+    "raise", expression ;
+
+parallel_statement =
+    "parallel", "{",
+    statement,
+    { statement },
+    "}" ;
+
+sequence_statement =
+    "sequence", "{",
+    statement,
+    { statement },
+    "}" ;
+
+await_statement =
+    "await", expression ;
+
+(* ============================================================ *)
+(* 16. EXPRESSIONS                                               *)
+(* ============================================================ *)
+
+expression =
+    logical_or_expression ;
+
+logical_or_expression =
+    logical_and_expression,
+    { "or", logical_and_expression } ;
+
+logical_and_expression =
+    equality_expression,
+    { "and", equality_expression } ;
+
+equality_expression =
+    relational_expression,
+    { equality_operator, relational_expression } ;
+
+equality_operator =
+      "=="
+    | "!=" ;
+
+relational_expression =
+    range_expression,
+    { relational_operator, range_expression } ;
+
+relational_operator =
+      "<"
+    | ">"
+    | "<="
+    | ">=" ;
+
+range_expression =
+    additive_expression,
+    [ "..", additive_expression ] ;
+
+additive_expression =
+    multiplicative_expression,
+    { additive_operator, multiplicative_expression } ;
+
+additive_operator =
+      "+"
+    | "-" ;
+
+multiplicative_expression =
+    unary_expression,
+    { multiplicative_operator, unary_expression } ;
+
+multiplicative_operator =
+      "*"
+    | "/"
+    | "%" ;
+
+unary_expression =
+      unary_operator, unary_expression
+    | await_expression
+    | primary_expression ;
+
+unary_operator =
+      "not"
+    | "-"
+    | "+" ;
+
+await_expression =
+    "await", primary_expression ;
+
+primary_expression =
+      literal
+    | identifier
+    | qualified_identifier
+    | parenthesized_expression
+    | list_expression
+    | map_expression
+    | set_expression
+    | member_expression
+    | function_call
+    | decide_expression ;
+
+parenthesized_expression =
+    "(", expression, ")" ;
+
+member_expression =
+    primary_expression,
+    { member_access | index_access } ;
+
+member_access =
+    ".", identifier ;
+
+index_access =
+    "[", expression, "]" ;
+
+function_call =
+    primary_expression,
+    "(", [ argument_list ], ")" ;
+
+argument_list =
+    argument,
+    { ",", argument } ;
+
+argument =
+      expression
+    | identifier, "=", expression ;
+
+list_expression =
+    "[", [ expression, { ",", expression } ], "]" ;
+
+set_expression =
+    "set", "{",
+    [ expression, { ",", expression } ],
+    "}" ;
+
+map_expression =
+    "map", "{",
+    [ map_entry, { ",", map_entry } ],
+    "}" ;
+
+map_entry =
+    expression, ":", expression ;
+
+decide_expression =
+    "decide", identifier,
+    "{",
+    { decision_operation_member },
+    "}" ;
+
+decision_operation_member =
+      decision_input_section
+    | decision_evidence_section
+    | decision_policy_section
+    | decision_output_section ;
+
+(* ============================================================ *)
+(* 17. LITERALS                                                  *)
+(* ============================================================ *)
+
+literal =
+      integer_literal
+    | float_literal
+    | string_literal
+    | boolean_literal
+    | null_literal ;
+
+integer_literal =
+    decimal_integer
+    | hexadecimal_integer
+    | binary_integer ;
+
+decimal_integer =
+    digit, { digit | "_" } ;
+
+hexadecimal_integer =
+    "0x", hexadecimal_digit, { hexadecimal_digit | "_" } ;
+
+binary_integer =
+    "0b", binary_digit, { binary_digit | "_" } ;
+
+float_literal =
+    digit, { digit | "_" },
+    ".", digit, { digit | "_" },
+    [ exponent_part ]
+    | digit, { digit | "_" }, exponent_part ;
+
+exponent_part =
+    ( "e" | "E" ),
+    [ "+" | "-" ],
+    digit, { digit | "_" } ;
+
+string_literal =
+    '"', { string_character | escape_sequence }, '"' ;
+
+escape_sequence =
+      "\\"
+    | "\""
+    | "\n"
+    | "\r"
+    | "\t"
+    | "\0" ;
+
+boolean_literal =
+      "true"
+    | "false" ;
+
+null_literal =
+    "null" ;
+
+(* ============================================================ *)
+(* 18. IDENTIFIERS                                               *)
+(* ============================================================ *)
+
+identifier =
+    identifier_start,
+    { identifier_continue } ;
+
+identifier_start =
+      letter
+    | "_" ;
+
+identifier_continue =
+      letter
+    | digit
+    | "_" ;
+
+(* ============================================================ *)
+(* 19. LEXICAL PRIMITIVES                                        *)
+(* ============================================================ *)
+
+digit =
+    "0" | "1" | "2" | "3" | "4"
+    | "5" | "6" | "7" | "8" | "9" ;
+
+binary_digit =
+    "0" | "1" ;
+
+hexadecimal_digit =
+    digit
+    | "a" | "b" | "c" | "d" | "e" | "f"
+    | "A" | "B" | "C" | "D" | "E" | "F" ;
+
+letter =
+    "a" | "b" | "c" | "d" | "e" | "f"
+    | "g" | "h" | "i" | "j" | "k" | "l"
+    | "m" | "n" | "o" | "p" | "q" | "r"
+    | "s" | "t" | "u" | "v" | "w" | "x"
+    | "y" | "z"
+    | "A" | "B" | "C" | "D" | "E" | "F"
+    | "G" | "H" | "I" | "J" | "K" | "L"
+    | "M" | "N" | "O" | "P" | "Q" | "R"
+    | "S" | "T" | "U" | "V" | "W" | "X"
+    | "Y" | "Z" ;
+
+string_character =
+    ? Any valid Unicode scalar value except quotation mark,
+      backslash, and line terminators ? ;
+
+(* ============================================================ *)
+(* 20. WHITESPACE AND COMMENTS                                   *)
+(* ============================================================ *)
+
+whitespace =
+    " " | "\t" | "\r" | "\n" ;
+
+line_comment =
+    "//", { ? Any character except line terminator ? } ;
+
+block_comment =
+    "/*", { ? Any character sequence not ending block comment ? }, "*/" ;
+
+(* Whitespace and comments are ignored between lexical tokens. *)
+
+(* ============================================================ *)
+(* 21. RESERVED KEYWORDS                                         *)
+(* ============================================================ *)
+
+reserved_keyword =
+      "module"
+    | "import"
+    | "public"
+    | "private"
+    | "internal"
+    | "type"
+    | "context"
+    | "evidence"
+    | "agent"
+    | "swarm"
+    | "reasoning"
+    | "policy"
+    | "workflow"
+    | "memory"
+    | "decide"
+    | "decision"
+    | "action"
+    | "audit"
+    | "input"
+    | "output"
+    | "state"
+    | "let"
+    | "var"
+    | "const"
+    | "if"
+    | "else"
+    | "match"
+    | "for"
+    | "while"
+    | "return"
+    | "true"
+    | "false"
+    | "null"
+    | "allow"
+    | "deny"
+    | "require"
+    | "restrict"
+    | "on"
+    | "when"
+    | "within"
+    | "using"
+    | "from"
+    | "to"
+    | "async"
+    | "await"
+    | "parallel"
+    | "sequence"
+    | "try"
+    | "catch"
+    | "raise"
+    | "function"
+    | "do"
+    | "capabilities"
+    | "requires"
+    | "execution"
+    | "steps"
+    | "agents"
+    | "coordination"
+    | "values"
+    | "events"
+    | "retention"
+    | "integrity"
+    | "access"
+    | "set"
+    | "map" ;
+
+(* ============================================================ *)
+(* 22. END OF GRAMMAR                                             *)
+(* ============================================================ *)
